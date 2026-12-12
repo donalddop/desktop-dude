@@ -18,4 +18,4 @@ def _data_dir() -> Path:
 
 
 DATA = _data_dir()
-VERSION = "1.6.2"
+VERSION = "1.7.0"

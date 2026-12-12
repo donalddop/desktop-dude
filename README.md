@@ -196,6 +196,14 @@ them in a `"tuning"` block in `dude_config.json`, e.g. `{"tuning": {"terror_ever
 | `shoutout_share` | 0.1 | share of his graffiti that is a shout-out, once there are names (0-1) |
 | `shoutout_announce` | 0 | chance he says who it is for while spraying it (0: keeps it to himself) |
 
+**The pyramid (pyramid.py): now and then he builds one out of your desktop icons, and Kees kicks it over**
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `pyramid_first_delay_s` | 600 | seconds after start before he may build his first one by himself |
+| `pyramid_cooldown_s` | [900, 2400] | pause [min, max] before he builds another |
+| `pyramid_chance_per_s` | 0.01 | chance per idle second, once the pause is over |
+
 **The rival (rival.py): Kees is the dude's usual sparring partner whenever the cursor leaves him be**
 
 | Key | Default | What it does |
@@ -274,6 +282,15 @@ or quit him, and your desktop is back. Your real wallpaper file and icon layout 
 - **Icon football:** he kicks a copy of one of your icons around the bottom of the screen, then scores it back
   home. The real icon hides under a patch of your own wallpaper meanwhile. Swipe your cursor through the ball
   or click it to steal it from him.
+- **The pyramid (pyramid.py, Ctrl+Alt+B):** he pulls your desktop icons to him one by one, carries them over and
+  stacks them into a pyramid of sandstone blocks (3, 4 or 5 rows, depending on how many icons you have),
+  hopping up onto his own pyramid for the higher rows. Last block on, an XXX flag on top, and he poses up there
+  like a pharaoh... until Kees runs in and dropkicks the lot. Blocks everywhere, the dude goes flying, every
+  block flies home, and the two of them have it out. Your icons are never touched: the blocks are copies, a
+  visible icon hides under a patch of your own wallpaper while its copy is out, and icons behind your windows
+  come from the shell's icon for the files in your Desktop folder. Pick him up mid-build or swipe your cursor
+  through the bottom row and it all comes down. He also builds one by himself now and then (`pyramid_*` in the
+  tuning table); with rival visits off he topples it himself. Tray > Desktop vandalism > Build a pyramid.
 
 - **The graffiti crew:** can't get it off (pieces on your wallpaper sit behind your icons, so a click never
   reaches them)? Tray > **Call the graffiti crew**: two or three council workers in hi-vis roll in on little

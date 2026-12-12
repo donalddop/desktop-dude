@@ -47,7 +47,7 @@ def log(msg):
 SKIP_OWNERS = frozenset({"Dock", "Window Server", "SystemUIServer", "Control Center", "Notification Center",
                          "Spotlight", "WindowManager", "Wallpaper", "loginwindow", "Screenshot"})
 # ANSI key codes for the Ctrl+Option hotkeys
-KEYS = {"q": 0x0C, "p": 0x23, "w": 0x0D, "m": 0x2E, "f": 0x03, "t": 0x11, "a": 0x00, "d": 0x02}
+KEYS = {"q": 0x0C, "p": 0x23, "w": 0x0D, "m": 0x2E, "f": 0x03, "t": 0x11, "a": 0x00, "d": 0x02, "b": 0x0B}
 STATE = Quartz.kCGEventSourceStateCombinedSessionState
 # NSWindowCollectionBehavior: CanJoinAllSpaces | Stationary | IgnoresCycle | FullScreenAuxiliary
 SPACES = (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)

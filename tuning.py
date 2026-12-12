@@ -125,6 +125,11 @@ class Tuning:
     shoutout_share: float = 0.1  # share of his graffiti that is a shout-out, once there are names (0-1)
     shoutout_announce: float = 0.0  # chance he says who it is for while spraying it (0: keeps it to himself)
 
+    # ---- the pyramid (pyramid.py): now and then he builds one out of your desktop icons, and Kees kicks it over
+    pyramid_first_delay_s: float = 600.0  # seconds after start before he may build his first one by himself
+    pyramid_cooldown_s: tuple[float, float] = (900.0, 2400.0)  # pause [min, max] before he builds another
+    pyramid_chance_per_s: float = 0.01  # chance per idle second, once the pause is over
+
     # ---- the rival (rival.py): Kees is the dude's usual sparring partner whenever the cursor leaves him be
     rival_first_delay_s: float = 15.0  # seconds after start before Kees can first turn up
     rival_cooldown_s: tuple[float, float] = (25.0, 70.0)  # breather [min, max] between matches

@@ -17,6 +17,7 @@ Push him far enough and it's total war: drones, a tank, airstrikes (see warfare.
   Ctrl+Alt+T        desktop terror right now (see terror.py; graffiti sticks until you click it)
   Ctrl+Alt+D        duel: HP bars, best of 3 (again to stop)
   Ctrl+Alt+A        random weapon: bat, golf club, herring, chainsaw, shotgun, sniper, dynamite, pie...
+  Ctrl+Alt+B        he builds a pyramid out of your desktop icons (see pyramid.py), and Kees kicks it over
 Leave him alone for a while and Kees, his rival, turns up for a fight (see rival.py; you always come first).
 He never clicks, types, closes/minimizes windows or touches files, and he
 never moves the cursor while you hold a mouse button.
@@ -58,6 +59,7 @@ from aquarium import Aquarium
 from arsenal import WEAPONS, Arsenal
 from cleanup import Cleanup
 from life import Life
+from pyramid import Pyramid
 from rival import Rival
 from terror import TERROR_MENU, Terror
 from updater import Updater
@@ -196,7 +198,7 @@ class Win32:
     def hotkeys(self):
         if not (self._down(0x11) and self._down(0x12)):  # Ctrl + Alt
             return set()
-        return {k for k, vk in (("q", 0x51), ("p", 0x50), ("w", 0x57), ("m", 0x4D), ("f", 0x46), ("t", 0x54), ("a", 0x41), ("d", 0x44)) if self._down(vk)}
+        return {k for k, vk in (("q", 0x51), ("p", 0x50), ("w", 0x57), ("m", 0x4D), ("f", 0x46), ("t", 0x54), ("a", 0x41), ("d", 0x44), ("b", 0x42)) if self._down(vk)}
 
     def foreground_title(self):
         u, wt = self.u, self.wt
@@ -1086,6 +1088,7 @@ class Dude(QWidget):
         self.vandal = Vandal(self, self.life.kit, real=real)
         self.crew = Cleanup(self, self.life.kit)
         self.rival = Rival(self, self.life.kit, real=real)
+        self.pyramid = Pyramid(self, self.life.kit, real=real)
         self.fx: list[tuple] = []
         self.errors = 0
         self.tray = None
@@ -1128,6 +1131,8 @@ class Dude(QWidget):
                 self.crew.release()
             if getattr(self, "rival", None) is not None:
                 self.rival.release()
+            if getattr(self, "pyramid", None) is not None:
+                self.pyramid.release()
             self.sync_visible()
         self.x, self.y = self.world.spawn
         self.vx = self.vy = 0.0
@@ -1243,6 +1248,7 @@ class Dude(QWidget):
         self.vandal.step(dt, cur, self.w32.buttons_down())
         self.crew.step(dt, cur, self.w32.buttons_down())
         self.rival.step(dt, cur, self.w32.buttons_down())
+        self.pyramid.step(dt, cur, self.w32.buttons_down())
         self.cracks = [c for c in self.cracks if c.step(dt)]
         self.fx = [(x, y, a + dt, k) for x, y, a, k in self.fx if a + dt < 0.6]
         self.place()
@@ -1263,7 +1269,8 @@ class Dude(QWidget):
     def poll_hotkeys(self):
         keys = self.w32.hotkeys()
         actions = {"q": self.quit, "p": self.toggle_pause, "w": self.enrage, "m": self.drop_mine, "f": self.drop_flak,
-                   "t": self.terror_now, "a": self.weapon_now, "d": self.life.toggle_duel}
+                   "t": self.terror_now, "a": self.weapon_now, "d": self.life.toggle_duel,
+                   "b": self.pyramid.request}
         for k, act in actions.items():
             down = k in keys
             if down and not self.keys_prev.get(k):
@@ -1280,6 +1287,8 @@ class Dude(QWidget):
         btn = self.w32.buttons_down()
 
         if self.rival.think(dt, cur, btn):
+            return
+        if self.pyramid.think(dt, cur, btn):
             return
         if self.vandal.think(dt, cur, btn):
             return
@@ -1644,7 +1653,7 @@ class Dude(QWidget):
     def physics(self, dt, now):
         if self.state == HELD:
             return
-        if self.state == TANKING or self.state in self.terror.FROZEN or self.state in self.life.FROZEN or self.state in self.aqua.FROZEN or self.state in self.vandal.FROZEN:
+        if self.state == TANKING or self.state in self.terror.FROZEN or self.state in self.life.FROZEN or self.state in self.aqua.FROZEN or self.state in self.vandal.FROZEN or self.state in self.pyramid.FROZEN:
             return
         if self.state == CLIMB:
             self.y += self.vy * dt
@@ -1732,6 +1741,7 @@ class Dude(QWidget):
         self.vandal.release()
         self.crew.release()
         self.rival.release()
+        self.pyramid.release()
         self.shaker.restore_all()
         self.shove = None
         for w in self.rockets + self.booms:
@@ -1743,7 +1753,7 @@ class Dude(QWidget):
     # ---- visuals
     def make_pose(self):
         s, st = self.state, self.st
-        p = self.rival.pose() or self.vandal.pose() or self.aqua.pose() or self.life.pose() or self.arsenal.pose()
+        p = self.rival.pose() or self.pyramid.pose() or self.vandal.pose() or self.aqua.pose() or self.life.pose() or self.arsenal.pose()
         if p is not None:
             return p
         if s == HELD:
@@ -2016,6 +2026,7 @@ class Dude(QWidget):
         self.vandal.set_visible(vis)
         self.crew.set_visible(vis)
         self.rival.set_visible(vis)
+        self.pyramid.set_visible(vis)
 
     def toggle_pause(self):
         self.paused = not self.paused
@@ -2205,6 +2216,9 @@ def build_tray(dude: Dude):
         act = QAction(label, vsub)
         act.triggered.connect(lambda _=False, k=kind: dude.vandal.start(k))
         vsub.addAction(act)
+    act = QAction("Build a pyramid of your icons (Ctrl+Alt+B)", vsub)
+    act.triggered.connect(lambda _=False: dude.pyramid.request())
+    vsub.addAction(act)
     tray.vandal_menu = vsub
     menu.addSeparator()
     for attr in ("life_action", "ears_action", "ha_action", "aqua_action"):

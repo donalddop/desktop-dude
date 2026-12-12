@@ -73,6 +73,9 @@ KEES = {
     "help": ["Twee tegen één? Laf!", "Hé, wie sloeg dat?!", "Bemoei je er niet mee!"],
     "round": ["Volgende ronde, mattie", "Nu ben ik warm", "Die eerste was gratis", "Nog eentje. Kom."],
     "round_win": ["Eentje voor Kees!", "Voel je hem al?", "En dat was nog maar één"],
+    "crash": ["BOEM! Wereldwonder, my ass", "Oeps. Was die van jou?", "Mooie piramide. WAS.",
+              "Kees de Sloper, aangenaam"],
+    "crash_late": ["Hè, al kapot? Saai", "Wie heeft mijn sloopklus gejat?"],
 }
 
 # One table for both fighters. `hit` is when in the move the blow lands, as a fraction of `len`.
@@ -257,6 +260,7 @@ class Rival:
         self._said_wait = False
         self.score = {"dude": 0, "kees": 0}  # rounds won this visit
         self.round = 1
+        self.target, self.crashed = None, False  # the pyramid he came to kick over, and whether he has
         self._cur = None
         self.cur_still = 0.0  # seconds since the cursor last moved
         self.due = False
@@ -316,14 +320,33 @@ class Rival:
             d.set_state("idle", 0.6)
         return d.state in INTERRUPTIBLE and d.on_ground
 
-    def start(self) -> bool:
-        """Kees turns up: runs in from the side away from the cursor, or drops in from above."""
+    def crash(self, pyramid) -> bool:
+        """The dude is up on his pyramid (pyramid.py): Kees runs in and dropkicks it, and then they fight."""
+        return self.start(crash=pyramid)
+
+    def start(self, crash=None) -> bool:
+        """Kees turns up: runs in from the side away from the cursor, or drops in from above. With `crash` he
+        comes running from the far side of the dude's pyramid instead, to kick it over."""
         d = self.d
         if self.kees is not None or getattr(d, "paused", False) or getattr(d, "napping", False):
             return False
         self.forced = self.due = False
+        self.target, self.crashed = crash, False
         wd = d.world
         side = 1 if d.x < (wd.left + wd.right) / 2 else -1  # the side with more room
+        if crash is not None:
+            side = 1 if crash.job["cx"] - wd.left < wd.right - crash.job["cx"] else -1
+            x = wd.right + 70 if side > 0 else wd.left - 70
+            y = wd.floor_at(min(max(x, wd.left + 1), wd.right - 1))
+            self.kees = Kees(self, x, y, -side)
+            self.kees.on_ground = True
+            self.dropped = False
+            hp = self.tune.rival_hp
+            self.dude_f, self.kees_f = Fighter(hp, hp), Fighter(hp, hp, guard=0.32)
+            self.since_hit, self.winner, self.waited = 0.0, None, 0.0
+            self.score, self.round = {"dude": 0, "kees": 0}, 1
+            self.set_phase("crash")
+            return True
         if _rng.random() < 0.4:
             x = min(max(d.x + side * 320, wd.left + 60), wd.right - 60)
             y = wd.top + 110
@@ -416,9 +439,13 @@ class Rival:
         k = self.kees
         d.f = d.f if me.phase != "ok" else (1 if k.x >= d.x else -1)
         if self.phase in ("arrive", "standoff"):
+            if me.phase != "ok":  # still coming down from being knocked off his pyramid
+                self.settle(me, d, dt)
+                return
             d.vx = 0.0
             if self.phase == "standoff" and 1.4 < self.pt < 1.5:
-                d.terror.say("rival_in" if self.round == 1 else "rival_round")
+                d.terror.say("pyramid_wreck" if self.crashed and self.round == 1 else
+                             "rival_in" if self.round == 1 else "rival_round")
             return
         if self.phase == "fight":
             self.brain(me, d, self.kees_f, k, dt, is_dude=True)
@@ -466,6 +493,8 @@ class Rival:
             if k.on_ground and (dist <= 250 or self.pt > 6.0):
                 self.set_phase("standoff")
                 self.kees_say("in")
+        elif p == "crash":
+            self.run_crash(dt)
         elif p == "standoff":
             k.f = 1 if d.x >= k.x else -1
             # Between rounds they can be standing on top of each other: Kees takes a few steps back.
@@ -555,6 +584,40 @@ class Rival:
         k.pose = self.pose_for(kf, k, is_dude=False)
         k.place()
         k.update()
+
+    def run_crash(self, dt):
+        """Run at the pyramid, dropkick it from a little way off, and bring the dude down with it."""
+        d, k, kf, pyr = self.d, self.kees, self.kees_f, self.target
+        if pyr is None or not pyr.standing:
+            if not self.crashed:  # it came down without him: you, or the dude himself
+                self.kees_say("crash_late")
+                self.winner = None
+                self.set_phase("leave")
+            return
+        edge = pyr.base_left if k.x < pyr.job["cx"] else pyr.base_right
+        k.f = 1 if pyr.job["cx"] >= k.x else -1
+        gap = (edge - k.x) * k.f  # how far short of the pyramid he still is
+        if kf.move != "dropkick":
+            if k.on_ground and gap > 175:
+                k.vx = k.f * 330.0
+                kf.walk_ph += dt * 330 / 22
+            elif k.on_ground:
+                self.begin(kf, "dropkick")
+                k.vy, k.vx, k.on_ground = -520.0, k.f * 660.0, False
+            elif self.pt > 20:  # never got there
+                self.set_phase("leave")
+            return
+        kf.mt += dt
+        if gap < 18 or (k.on_ground and kf.mt > 0.15) or kf.mt > 1.4:
+            self.crashed = True
+            kf.move = None
+            k.vx *= -0.3
+            self.fx.append(PopText(edge, pyr.job["floor"] - 60, "BOEM!"))
+            pyr.collapse(k.f, at_x=edge, by="kees")
+            d.set_state(STATE, 999.0)
+            self.knock(self.dude_f, d, k.f)
+            self.kees_say("crash")
+            self.set_phase("standoff")
 
     def finish_fight(self):
         d = self.d
